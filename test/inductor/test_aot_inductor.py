@@ -8311,6 +8311,32 @@ class TestAOTInductorConfig(TestCase):
         with self.assertRaises(RuntimeError):
             maybe_aoti_standalone_config(patches)
 
+    def test_combo_kernel_grid_mixed_types(self):
+        if self.device != GPU_TYPE:
+            raise unittest.SkipTest("combo kernels require GPU")
+
+        class Model(torch.nn.Module):
+            def forward(self, a, b, c, d):
+                return a + b, c + d
+
+        example_inputs = (
+            torch.randn(30, 20, device=self.device),
+            torch.randn(20, 30, device=self.device).t(),
+            torch.randn(40, 30, device=self.device),
+            torch.randn(30, 40, device=self.device).t(),
+        )
+        dim0 = Dim("dim0", min=1, max=100)
+        dynamic_shapes = {
+            "a": {0: dim0, 1: None},
+            "b": {0: dim0, 1: None},
+            "c": None,
+            "d": None,
+        }
+        with config.patch({"combo_kernels": True}):
+            self.check_model(
+                Model(), example_inputs, dynamic_shapes=dynamic_shapes
+            )
+
 
 common_utils.instantiate_parametrized_tests(AOTInductorTestsTemplate)
 
